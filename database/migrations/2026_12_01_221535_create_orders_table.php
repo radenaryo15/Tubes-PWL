@@ -16,9 +16,15 @@ return new class extends Migration {
             $table->string('delivery_method', 50);
             $table->string('payment_method', 50);
             $table->string('payment_proof')->nullable();
+            $table->string('payment_status', 30)->default('pending');
             $table->unsignedBigInteger('total_amount');
             $table->string('status', 30)->default('menunggu_pembayaran');
             $table->text('notes')->nullable();
+            $table->foreignId('verified_by')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
+            $table->timestamp('verified_at')->nullable();
             $table->timestamps();
         });
     }
