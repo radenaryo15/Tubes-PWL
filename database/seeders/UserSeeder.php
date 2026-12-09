@@ -32,4 +32,4 @@ class UserSeeder extends Seeder
             ]
         );
     }
-}sljdao
+}
