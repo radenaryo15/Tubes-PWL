@@ -11,6 +11,7 @@ use App\Models\StockLog;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -248,6 +249,35 @@ class PageController extends Controller
         return back()->with('success', "Stok {$product->name} berhasil ditambah +{$addStock}.");
     }
 
+public function registerForm(): View
+    {
+        return view('register');
+    }
+
+    public function register(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string'],
+            'password' => ['required', 'string', 'min:6', 'confirmed'],
+        ]);
+
+        $user = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'] ?? null,
+            'address' => $validated['address'] ?? null,
+            'password' => Hash::make($validated['password']),
+            'role' => 'pelanggan',
+        ]);
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('web.home')->with('success', "Akun berhasil dibuat! Selamat datang, {$user->name}.");
+    }
     public function loginForm(): View
     {
         $demoUsers = User::orderBy('id')->get();

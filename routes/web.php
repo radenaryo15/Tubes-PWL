@@ -18,3 +18,6 @@ Route::get('/login', [PageController::class, 'loginForm'])->name('web.login');
 Route::post('/login', [PageController::class, 'login'])->name('web.login.post');
 Route::post('/quick-login/{user}', [PageController::class, 'quickLogin'])->name('web.quick-login');
 Route::post('/logout', [PageController::class, 'logout'])->name('web.logout');
+
+Route::get('/register', [PageController::class, 'registerForm'])->name('web.register');
+Route::post('/register', [PageController::class, 'register'])->name('web.register.post');

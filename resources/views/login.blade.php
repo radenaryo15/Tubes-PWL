@@ -7,7 +7,7 @@
         <h1 class="text-xl font-bold text-gray-900 mb-1">Masuk ke PesanKu</h1>
         <p class="text-xs text-gray-500 mb-5">Gunakan akun terdaftar atau tombol masuk cepat untuk demo presentasi.</p>
 
-        <form action="{{ route('web.login.post') }}" method="POST" class="space-y-4 text-sm mb-6">
+        <form action="{{ route('web.login.post') }}" method="POST" class="space-y-4 text-sm mb-4">
             @csrf
             <div>
                 <label class="block text-xs font-medium text-gray-700 mb-1">Email</label>
@@ -21,6 +21,11 @@
                 Login
             </button>
         </form>
+
+        <p class="text-xs text-center text-gray-600 mb-5">
+            Belum punya akun?
+            <a href="{{ route('web.register') }}" class="text-red-700 font-semibold hover:underline">Daftar Akun Baru</a>
+        </p>
 
         <div class="border-t border-gray-100 pt-4">
             <p class="text-xs font-semibold text-gray-600 mb-3">Masuk Cepat (Demo Presentasi):</p>
