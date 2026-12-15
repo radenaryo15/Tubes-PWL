@@ -28,7 +28,7 @@
         </p>
 
         <div class="border-t border-gray-100 pt-4">
-            <p class="text-xs font-semibold text-gray-600 mb-3">Masuk Cepat (Demo Presentasi):</p>
+            <p class="text-xs font-semibold text-gray-600 mb-3">Masuk Cepat:</p>
             <div class="space-y-2">
                 @foreach ($demoUsers as $demoUser)
                     <form action="{{ route('web.quick-login', $demoUser) }}" method="POST">
