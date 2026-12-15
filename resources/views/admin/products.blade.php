@@ -3,7 +3,7 @@
 @section('title', 'Kelola Produk & Stok - Admin PesanKu')
 
 @section('content')
-    <h1 class="text-2xl font-bold text-gray-900 mb-6">Kelola Menu & Inventaris Stok (Admin)</h1>
+    <h1 class="text-2xl font-bold text-gray-900 mb-6">Kelola Menu & Inventaris Stok (CRUD)</h1>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
@@ -53,14 +53,15 @@
         </div>
 
         <div class="lg:col-span-2 bg-white rounded-xl border border-gray-200 p-5 shadow-sm overflow-x-auto">
-            <h2 class="text-lg font-bold mb-4">Daftar Menu & Restock Cepat</h2>
+            <h2 class="text-lg font-bold mb-4">Daftar Menu (Tampil, Update, Hapus & Restock)</h2>
             <table class="w-full text-left border-collapse text-sm">
                 <thead>
                     <tr class="bg-gray-50 border-b border-gray-200 text-gray-700">
                         <th class="p-3">Menu</th>
                         <th class="p-3">Harga</th>
-                        <th class="p-3">Sisa Stok</th>
-                        <th class="p-3">Tambah Stok</th>
+                        <th class="p-3">Stok</th>
+                        <th class="p-3">Restock</th>
+                        <th class="p-3">Aksi CRUD</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
@@ -68,21 +69,42 @@
                         <tr>
                             <td class="p-3">
                                 <div class="font-semibold">{{ $product->name }}</div>
-                                <div class="text-xs text-gray-500">{{ $product->category->name ?? '-' }}</div>
+                                <div class="text-xs text-gray-500">
+                                    {{ $product->category->name ?? '-' }} •
+                                    <span class="{{ $product->is_active ? 'text-green-600' : 'text-red-600' }}">
+                                        {{ $product->is_active ? 'Aktif' : 'Nonaktif' }}
+                                    </span>
+                                </div>
                             </td>
                             <td class="p-3">Rp {{ number_format($product->price, 0, ',', '.') }}</td>
                             <td class="p-3 font-bold {{ $product->stock <= 5 ? 'text-red-600' : 'text-green-700' }}">
                                 {{ $product->stock }}
                             </td>
                             <td class="p-3">
-                                <form action="{{ route('web.admin.products.restock', $product) }}" method="POST" class="flex items-center gap-2">
+                                <form action="{{ route('web.admin.products.restock', $product) }}" method="POST" class="flex items-center gap-1.5">
                                     @csrf
                                     @method('PATCH')
-                                    <input type="number" name="add_stock" value="10" min="1" class="w-20 border border-gray-300 rounded-lg px-2 py-1 text-xs">
-                                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1 rounded-lg">
-                                        + Stok
+                                    <input type="number" name="add_stock" value="10" min="1" class="w-16 border border-gray-300 rounded-lg px-2 py-1 text-xs">
+                                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-2.5 py-1 rounded-lg">
+                                        +Stok
                                     </button>
                                 </form>
+                            </td>
+                            <td class="p-3">
+                                <div class="flex items-center gap-2">
+                                    <a href="{{ route('web.admin.products.edit', $product) }}"
+                                       class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium px-2.5 py-1 rounded-lg">
+                                        Edit
+                                    </a>
+                                    <form action="{{ route('web.admin.products.destroy', $product) }}" method="POST"
+                                          onsubmit="return confirm('Yakin ingin menghapus menu {{ $product->name }}?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="bg-red-600 hover:bg-red-700 text-white text-xs font-medium px-2.5 py-1 rounded-lg">
+                                            Hapus
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @endforeach

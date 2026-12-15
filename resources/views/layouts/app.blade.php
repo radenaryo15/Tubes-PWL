@@ -12,10 +12,38 @@
             <a href="{{ route('web.home') }}" class="text-xl font-bold tracking-wide">
                 PesanKu <span class="text-amber-300 font-normal text-sm">| Ayam Geprek UMKM</span>
             </a>
-            <div class="flex items-center gap-6 text-sm font-medium">
+
+            <div class="flex flex-wrap items-center gap-4 text-sm font-medium">
                 <a href="{{ route('web.home') }}" class="hover:text-amber-200 transition">Katalog Menu</a>
-                <a href="{{ route('web.orders') }}" class="hover:text-amber-200 transition">Daftar Pesanan</a>
+                <a href="{{ route('web.dashboard') }}" class="hover:text-amber-200 transition">Dashboard</a>
+                <a href="{{ route('web.orders') }}" class="hover:text-amber-200 transition">Pesanan</a>
+                @if (auth()->check() && auth()->user()->role === 'admin')
+                    <a href="{{ route('web.admin.products') }}" class="hover:text-amber-200 transition text-amber-200 font-semibold">
+                        Kelola Produk
+                    </a>
+                    <a href="{{ route('web.admin.users') }}" class="hover:text-amber-200 transition text-amber-200 font-semibold">
+                        Kelola User
+                    </a>
+                @endif
                 <a href="{{ route('web.about') }}" class="hover:text-amber-200 transition">About Us</a>
+
+                @auth
+                    <div class="flex items-center gap-2.5 pl-3 border-l border-red-500">
+                        <span class="text-xs bg-red-800 px-2.5 py-1 rounded-full">
+                            {{ auth()->user()->name }} ({{ ucfirst(auth()->user()->role) }})
+                        </span>
+                        <form action="{{ route('web.logout') }}" method="POST" class="inline">
+                            @csrf
+                            <button type="submit" class="text-xs bg-white text-red-700 font-semibold px-3 py-1 rounded-lg hover:bg-amber-100">
+                                Logout
+                            </button>
+                        </form>
+                    </div>
+                @else
+                    <a href="{{ route('web.login') }}" class="bg-amber-400 text-red-950 font-semibold px-3.5 py-1.5 rounded-lg hover:bg-amber-300 transition">
+                        Login / Daftar
+                    </a>
+                @endauth
             </div>
         </div>
     </nav>
@@ -26,6 +54,7 @@
                 {{ session('success') }}
             </div>
         @endif
+
         @if (session('error'))
             <div class="mb-6 p-4 rounded-lg bg-red-100 border border-red-300 text-red-800 text-sm">
                 {{ session('error') }}

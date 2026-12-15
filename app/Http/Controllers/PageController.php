@@ -11,9 +11,9 @@ use App\Models\StockLog;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -37,10 +37,41 @@ class PageController extends Controller
         return view('home', compact('categories', 'products'));
     }
 
+    public function dashboard(): View
+    {
+        $totalProducts = Product::count();
+        $totalOrders = Order::count();
+        $pendingOrders = Order::where('payment_status', 'pending')->count();
+        $totalRevenue = Order::where('payment_status', 'verified')->sum('total_amount');
+        $totalUsers = User::count();
+
+        $recentOrders = Order::with(['user', 'items.product'])
+            ->latest()
+            ->take(5)
+            ->get();
+
+        $lowStockProducts = Product::with('category')
+            ->where('stock', '<=', 15)
+            ->orderBy('stock')
+            ->get();
+
+        return view('dashboard', compact(
+            'totalProducts',
+            'totalOrders',
+            'pendingOrders',
+            'totalRevenue',
+            'totalUsers',
+            'recentOrders',
+            'lowStockProducts'
+        ));
+    }
+
     public function about(): View
     {
         return view('about');
     }
+
+    // ==================== PESANAN ====================
 
     public function orders(): View
     {
@@ -162,6 +193,8 @@ class PageController extends Controller
         return back()->with('success', "Pesanan {$order->order_number} telah selesai.");
     }
 
+    // ==================== KELOLA PRODUK (TAMPIL, TAMBAH, UPDATE, HAPUS) ====================
+
     public function adminProducts(): View
     {
         $categories = Category::orderBy('name')->get();
@@ -225,6 +258,75 @@ class PageController extends Controller
         return back()->with('success', 'Menu baru berhasil ditambahkan!');
     }
 
+    public function editProduct(Product $product): View
+    {
+        $categories = Category::orderBy('name')->get();
+
+        return view('admin.edit-product', compact('product', 'categories'));
+    }
+
+    public function updateProduct(Request $request, Product $product): RedirectResponse
+    {
+        $validated = $request->validate([
+            'category_id' => ['required', 'exists:categories,id'],
+            'name' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string'],
+            'price' => ['required', 'integer', 'min:0'],
+            'stock' => ['required', 'integer', 'min:0'],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        DB::transaction(function () use ($validated, $product) {
+            $oldStock = (int) $product->stock;
+            $newStock = (int) $validated['stock'];
+
+            $slug = $product->slug;
+            if ($product->name !== $validated['name']) {
+                $baseSlug = Str::slug($validated['name']);
+                $slug = $baseSlug;
+                $counter = 1;
+                while (Product::where('slug', $slug)->where('id', '!=', $product->id)->exists()) {
+                    $slug = $baseSlug . '-' . $counter++;
+                }
+            }
+
+            $product->update([
+                'category_id' => $validated['category_id'],
+                'name' => $validated['name'],
+                'slug' => $slug,
+                'description' => $validated['description'] ?? null,
+                'price' => $validated['price'],
+                'stock' => $newStock,
+                'is_active' => (bool) $validated['is_active'],
+            ]);
+
+            if ($newStock !== $oldStock) {
+                $admin = Auth::user() ?? User::where('role', 'admin')->first();
+                StockLog::create([
+                    'product_id' => $product->id,
+                    'product_variant_id' => null,
+                    'user_id' => $admin?->id,
+                    'quantity_change' => $newStock - $oldStock,
+                    'reason' => 'Penyesuaian stok via Edit Menu',
+                ]);
+            }
+        });
+
+        return redirect()->route('web.admin.products')->with('success', "Menu {$product->name} berhasil diperbarui!");
+    }
+
+    public function destroyProduct(Product $product): RedirectResponse
+    {
+        try {
+            $name = $product->name;
+            $product->delete();
+
+            return back()->with('success', "Menu {$name} berhasil dihapus.");
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Menu tidak bisa dihapus karena sudah tercatat pada riwayat pesanan. Ubah status menjadi Nonaktif lewat tombol Edit.');
+        }
+    }
+
     public function restockProduct(Request $request, Product $product): RedirectResponse
     {
         $validated = $request->validate([
@@ -249,7 +351,90 @@ class PageController extends Controller
         return back()->with('success', "Stok {$product->name} berhasil ditambah +{$addStock}.");
     }
 
-public function registerForm(): View
+    // ==================== PENGOLAHAN DATA USER (TAMPIL, TAMBAH, UPDATE, HAPUS) ====================
+
+    public function adminUsers(): View
+    {
+        $users = User::orderBy('id')->get();
+
+        return view('admin.users', compact('users'));
+    }
+
+    public function storeUser(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string'],
+            'role' => ['required', 'in:admin,pelanggan'],
+            'password' => ['required', 'string', 'min:6'],
+        ]);
+
+        User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'] ?? null,
+            'address' => $validated['address'] ?? null,
+            'role' => $validated['role'],
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        return back()->with('success', 'Pengguna baru berhasil ditambahkan!');
+    }
+
+    public function editUser(User $user): View
+    {
+        return view('admin.edit-user', compact('user'));
+    }
+
+    public function updateUser(Request $request, User $user): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email,' . $user->id],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string'],
+            'role' => ['required', 'in:admin,pelanggan'],
+            'password' => ['nullable', 'string', 'min:6'],
+        ]);
+
+        $data = [
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'] ?? null,
+            'address' => $validated['address'] ?? null,
+            'role' => $validated['role'],
+        ];
+
+        if (! empty($validated['password'])) {
+            $data['password'] = Hash::make($validated['password']);
+        }
+
+        $user->update($data);
+
+        return redirect()->route('web.admin.users')->with('success', "Data pengguna {$user->name} berhasil diperbarui!");
+    }
+
+    public function destroyUser(User $user): RedirectResponse
+    {
+        if (Auth::id() === $user->id) {
+            return back()->with('error', 'Tidak dapat menghapus akun yang sedang aktif login.');
+        }
+
+        try {
+            $name = $user->name;
+            $user->delete();
+
+            return back()->with('success', "Pengguna {$name} berhasil dihapus.");
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Pengguna tidak dapat dihapus karena memiliki riwayat pesanan.');
+        }
+    }
+
+    // ==================== AUTENTIKASI (REGISTER, LOGIN, LOGOUT) ====================
+
+    public function registerForm(): View
     {
         return view('register');
     }
@@ -277,7 +462,7 @@ public function registerForm(): View
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('web.home')->with('success', "Akun {$user->role} berhasil dibuat! Selamat datang, {$user->name}.");
+        return redirect()->route('web.dashboard')->with('success', "Akun {$user->role} berhasil dibuat! Selamat datang, {$user->name}.");
     }
 
     public function loginForm(): View
@@ -297,7 +482,7 @@ public function registerForm(): View
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
 
-            return redirect()->route('web.home')->with('success', 'Selamat datang, ' . Auth::user()->name . '!');
+            return redirect()->route('web.dashboard')->with('success', 'Selamat datang, ' . Auth::user()->name . '!');
         }
 
         return back()->with('error', 'Email atau password tidak sesuai.');
@@ -308,7 +493,7 @@ public function registerForm(): View
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('web.home')->with('success', "Berhasil masuk sebagai {$user->name} ({$user->role}).");
+        return redirect()->route('web.dashboard')->with('success', "Berhasil masuk sebagai {$user->name} ({$user->role}).");
     }
 
     public function logout(Request $request): RedirectResponse
