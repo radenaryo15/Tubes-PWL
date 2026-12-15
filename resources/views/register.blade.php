@@ -4,8 +4,8 @@
 
 @section('content')
     <div class="max-w-md mx-auto bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-        <h1 class="text-xl font-bold text-gray-900 mb-1">Buat Akun Pelanggan</h1>
-        <p class="text-xs text-gray-500 mb-5">Daftar untuk mulai memesan ayam geprek di PesanKu.</p>
+        <h1 class="text-xl font-bold text-gray-900 mb-1">Buat Akun Baru</h1>
+        <p class="text-xs text-gray-500 mb-5">Pilih peran akun (Pelanggan atau Admin) lalu lengkapi data di bawah.</p>
 
         @if ($errors->any())
             <div class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
@@ -19,6 +19,13 @@
 
         <form action="{{ route('web.register.post') }}" method="POST" class="space-y-3 text-sm">
             @csrf
+            <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">Daftar Sebagai</label>
+                <select name="role" class="w-full border border-gray-300 rounded-lg px-3 py-2 bg-amber-50/50 font-medium" required>
+                    <option value="pelanggan" {{ old('role') === 'pelanggan' ? 'selected' : '' }}>Pelanggan (Pesan Menu)</option>
+                    <option value="admin" {{ old('role') === 'admin' ? 'selected' : '' }}>Admin (Kelola Produk & Pesanan)</option>
+                </select>
+            </div>
             <div>
                 <label class="block text-xs font-medium text-gray-700 mb-1">Nama Lengkap</label>
                 <input type="text" name="name" value="{{ old('name') }}" placeholder="Contoh: Muhammad Yasar" class="w-full border border-gray-300 rounded-lg px-3 py-2" required>

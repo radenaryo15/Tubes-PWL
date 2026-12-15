@@ -261,6 +261,7 @@ public function registerForm(): View
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string'],
+            'role' => ['required', 'in:pelanggan,admin'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ]);
 
@@ -270,14 +271,15 @@ public function registerForm(): View
             'phone' => $validated['phone'] ?? null,
             'address' => $validated['address'] ?? null,
             'password' => Hash::make($validated['password']),
-            'role' => 'pelanggan',
+            'role' => $validated['role'],
         ]);
 
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('web.home')->with('success', "Akun berhasil dibuat! Selamat datang, {$user->name}.");
+        return redirect()->route('web.home')->with('success', "Akun {$user->role} berhasil dibuat! Selamat datang, {$user->name}.");
     }
+
     public function loginForm(): View
     {
         $demoUsers = User::orderBy('id')->get();
