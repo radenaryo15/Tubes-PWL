@@ -446,7 +446,6 @@ class PageController extends Controller
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string'],
-            'role' => ['required', 'in:pelanggan,admin'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ]);
 
@@ -456,14 +455,15 @@ class PageController extends Controller
             'phone' => $validated['phone'] ?? null,
             'address' => $validated['address'] ?? null,
             'password' => Hash::make($validated['password']),
-            'role' => $validated['role'],
+            'role' => 'pelanggan',
         ]);
 
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('web.dashboard')->with('success', "Akun {$user->role} berhasil dibuat! Selamat datang, {$user->name}.");
+        return redirect()->route('web.home')->with('success', "Akun berhasil dibuat! Selamat datang, {$user->name}.");
     }
+
 
     public function loginForm(): View
     {
