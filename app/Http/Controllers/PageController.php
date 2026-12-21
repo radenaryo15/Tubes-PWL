@@ -195,14 +195,47 @@ class PageController extends Controller
 
     // ==================== KELOLA PRODUK (TAMPIL, TAMBAH, UPDATE, HAPUS) ====================
 
-    public function adminProducts(): View
+       public function adminProducts(Request $request): View
     {
         $categories = Category::orderBy('name')->get();
         $products = Product::with(['category', 'variants'])->latest()->get();
-        $stockLogs = StockLog::with(['product', 'variant', 'user'])->latest()->take(15)->get();
 
-        return view('admin.products', compact('categories', 'products', 'stockLogs'));
+        $logFilter = $request->query('log', 'semua');
+        if (! in_array($logFilter, ['semua', 'pesanan', 'riwayat'], true)) {
+            $logFilter = 'semua';
+        }
+
+        $stockLogsQuery = StockLog::with(['product', 'variant', 'user'])->latest();
+
+        if ($logFilter === 'pesanan') {
+            $stockLogsQuery->where('reason', 'like', 'Pesanan %');
+        } elseif ($logFilter === 'riwayat') {
+            $stockLogsQuery->where(function ($q) {
+                $q->where('reason', 'not like', 'Pesanan %')
+                    ->orWhereNull('reason');
+            });
+        }
+
+        $stockLogs = $stockLogsQuery->take(15)->get();
+
+        $pesananLogCount = StockLog::where('reason', 'like', 'Pesanan %')->count();
+        $riwayatLogCount = StockLog::where(function ($q) {
+            $q->where('reason', 'not like', 'Pesanan %')
+                ->orWhereNull('reason');
+        })->count();
+        $totalLogCount = $pesananLogCount + $riwayatLogCount;
+
+        return view('admin.products', compact(
+            'categories',
+            'products',
+            'stockLogs',
+            'logFilter',
+            'pesananLogCount',
+            'riwayatLogCount',
+            'totalLogCount'
+        ));
     }
+
 
     public function storeProduct(Request $request): RedirectResponse
     {

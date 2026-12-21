@@ -113,12 +113,37 @@
         </div>
     </div>
 
-    <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm overflow-x-auto">
-        <h2 class="text-lg font-bold mb-4">Log Mutasi Stok Terbaru (<code>stock_logs</code>)</h2>
+    
+    {{-- === log mutasi stok terbaru === --}}
+
+        <div id="log-mutasi" class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+                <h2 class="text-lg font-bold text-gray-900">Log Mutasi Stok (<code>stock_logs</code>)</h2>
+                <p class="text-xs text-gray-500">Pisahkan mutasi otomatis dari pesanan pelanggan dengan riwayat ubah stok admin.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                <a href="{{ route('web.admin.products') }}#log-mutasi"
+                   class="px-3 py-1.5 rounded-lg border transition {{ $logFilter === 'semua' ? 'bg-red-700 text-white border-red-700' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50' }}">
+                    Semua ({{ $totalLogCount }})
+                </a>
+                <a href="{{ route('web.admin.products', ['log' => 'pesanan']) }}#log-mutasi"
+                   class="px-3 py-1.5 rounded-lg border transition {{ $logFilter === 'pesanan' ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-gray-700 border-gray-300 hover:bg-blue-50' }}">
+                    Pesanan ({{ $pesananLogCount }})
+                </a>
+                <a href="{{ route('web.admin.products', ['log' => 'riwayat']) }}#log-mutasi"
+                   class="px-3 py-1.5 rounded-lg border transition {{ $logFilter === 'riwayat' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-amber-50' }}">
+                    Riwayat Stok ({{ $riwayatLogCount }})
+                </a>
+            </div>
+        </div>
+
         <table class="w-full text-left border-collapse text-xs">
             <thead>
                 <tr class="bg-gray-50 border-b border-gray-200 text-gray-700">
                     <th class="p-3">Waktu</th>
+                    <th class="p-3">Jenis</th>
                     <th class="p-3">Produk</th>
                     <th class="p-3">Perubahan</th>
                     <th class="p-3">Keterangan</th>
@@ -126,9 +151,23 @@
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
-                @foreach ($stockLogs as $log)
+                @forelse ($stockLogs as $log)
+                    @php
+                        $isPesanan = str_starts_with(strtolower($log->reason ?? ''), 'pesanan ');
+                    @endphp
                     <tr>
-                        <td class="p-3 text-gray-500">{{ $log->created_at?->format('d M Y H:i') }}</td>
+                        <td class="p-3 text-gray-500 whitespace-nowrap">{{ $log->created_at?->format('d M Y H:i') }}</td>
+                        <td class="p-3 whitespace-nowrap">
+                            @if ($isPesanan)
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-700">
+                                    Pesanan
+                                </span>
+                            @else
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                                    Riwayat Stok
+                                </span>
+                            @endif
+                        </td>
                         <td class="p-3 font-medium">
                             {{ $log->product->name ?? '-' }}
                             @if ($log->variant)
@@ -141,8 +180,15 @@
                         <td class="p-3">{{ $log->reason }}</td>
                         <td class="p-3">{{ $log->user->name ?? 'Sistem' }}</td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr>
+                        <td colspan="6" class="p-4 text-center text-gray-500">
+                            Belum ada log untuk filter ini.
+                        </td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
     </div>
+
 @endsection
