@@ -13,18 +13,28 @@ class UserSeeder extends Seeder
         User::updateOrCreate(
             ['email' => 'admin@pesanku.id'],
             [
-                'name' => 'Admin PesanKu',
+                'name' => 'Admin 1',
                 'phone' => '081234567890',
                 'address' => 'Jl. Raya Cibeber No. 10, Cimahi',
                 'role' => 'admin',
                 'password' => Hash::make('password123'),
             ]
         );
+        User::updateOrCreate(
+            ['email' => 'admin2@pesanku.id'],
+            [
+            'name' => 'Admin 2',
+            'phone' => '081234567891',
+            'address' => 'Outlet PesanKu',
+            'password' => Hash::make('password1234'),
+            'role' => 'admin',
+            ]
+        );
 
         User::updateOrCreate(
             ['email' => 'pelanggan@pesanku.id'],
             [
-                'name' => 'Budi Santoso',
+                'name' => 'Aripin Ilham',
                 'phone' => '085678901234',
                 'address' => 'Jl. Kolonel Masturi No. 25, Cimahi',
                 'role' => 'pelanggan',
