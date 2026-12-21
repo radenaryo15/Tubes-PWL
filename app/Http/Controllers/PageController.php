@@ -73,18 +73,41 @@ class PageController extends Controller
 
     // ==================== PESANAN ====================
 
-    public function orders(): View
+        public function orders(Request $request): View|RedirectResponse
     {
-        $query = Order::with(['user', 'verifier', 'items.product', 'items.variant'])->latest();
-
-        if (Auth::check() && Auth::user()->role === 'pelanggan') {
-            $query->where('user_id', Auth::id());
+        if (! Auth::check()) {
+            return redirect()->route('web.login')->with('error', 'Silakan login terlebih dahulu untuk melihat pesanan dan riwayat orderan.');
         }
 
-        $orders = $query->get();
+        $tab = $request->query('tab', 'aktif');
+        if (! in_array($tab, ['aktif', 'riwayat', 'semua'], true)) {
+            $tab = 'aktif';
+        }
 
-        return view('orders', compact('orders'));
+        $scopeQuery = Order::query();
+        if (Auth::user()->role === 'pelanggan') {
+            $scopeQuery->where('user_id', Auth::id());
+        }
+
+        $aktifCount = (clone $scopeQuery)->whereIn('status', ['menunggu', 'diproses'])->count();
+        $riwayatCount = (clone $scopeQuery)->whereIn('status', ['selesai', 'dibatalkan'])->count();
+        $semuaCount = (clone $scopeQuery)->count();
+
+        $ordersQuery = (clone $scopeQuery)
+            ->with(['user', 'verifier', 'items.product', 'items.variant'])
+            ->latest();
+
+        if ($tab === 'aktif') {
+            $ordersQuery->whereIn('status', ['menunggu', 'diproses']);
+        } elseif ($tab === 'riwayat') {
+            $ordersQuery->whereIn('status', ['selesai', 'dibatalkan']);
+        }
+
+        $orders = $ordersQuery->get();
+
+        return view('orders', compact('orders', 'tab', 'aktifCount', 'riwayatCount', 'semuaCount'));
     }
+
 
     public function storeOrder(Request $request): RedirectResponse
     {

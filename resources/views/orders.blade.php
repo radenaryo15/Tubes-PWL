@@ -1,79 +1,171 @@
 @extends('layouts.app')
 
-@section('title', 'Daftar Pesanan - PesanKu')
+@section('title', 'Pesanan & Riwayat Orderan - PesanKu')
 
 @section('content')
-    <div class="flex items-center justify-between mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
-            <h1 class="text-2xl font-bold text-gray-900">Daftar Pesanan</h1>
-            <p class="text-sm text-gray-600">Pantau pesanan masuk dan status verifikasi pembayaran.</p>
+            <h1 class="text-2xl font-bold text-gray-900">
+                {{ $tab === 'riwayat' ? 'Riwayat Orderan' : ($tab === 'aktif' ? 'Pesanan Aktif' : 'Semua Pesanan') }}
+            </h1>
+            <p class="text-sm text-gray-600">
+                @if (auth()->user()->role === 'admin')
+                    Pantau pesanan yang sedang berjalan dan riwayat transaksi pelanggan.
+                @else
+                    Pantau status pesanan aktif dan lihat riwayat transaksi kamu.
+                @endif
+            </p>
         </div>
-        <a href="{{ route('web.home') }}" class="bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-800">
-            + Buat Pesanan Baru
-        </a>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <a href="{{ route('web.orders', ['tab' => 'aktif']) }}"
+               class="px-3.5 py-2 rounded-lg border transition {{ $tab === 'aktif' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-amber-50' }}">
+                Pesanan Aktif ({{ $aktifCount }})
+            </a>
+            <a href="{{ route('web.orders', ['tab' => 'riwayat']) }}"
+               class="px-3.5 py-2 rounded-lg border transition {{ $tab === 'riwayat' ? 'bg-green-700 text-white border-green-700' : 'bg-white text-gray-700 border-gray-300 hover:bg-green-50' }}">
+                Riwayat Orderan ({{ $riwayatCount }})
+            </a>
+            <a href="{{ route('web.orders', ['tab' => 'semua']) }}"
+               class="px-3.5 py-2 rounded-lg border transition {{ $tab === 'semua' ? 'bg-red-700 text-white border-red-700' : 'bg-white text-gray-700 border-gray-300 hover:bg-red-50' }}">
+                Semua ({{ $semuaCount }})
+            </a>
+        </div>
     </div>
 
-    <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-x-auto">
-        <table class="w-full text-left border-collapse text-sm">
-            <thead>
-                <tr class="bg-gray-50 border-b border-gray-200 text-gray-700">
-                    <th class="p-3.5">No. Pesanan</th>
-                    <th class="p-3.5">Pelanggan</th>
-                    <th class="p-3.5">Rincian Menu</th>
-                    <th class="p-3.5">Total</th>
-                    <th class="p-3.5">Status</th>
-                    <th class="p-3.5">Aksi Admin</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100">
-                @forelse ($orders as $order)
-                    <tr>
-                        <td class="p-3.5 font-mono text-xs font-semibold">{{ $order->order_number }}</td>
-                        <td class="p-3.5">
-                            <div class="font-medium">{{ $order->user->name ?? '-' }}</div>
-                            <div class="text-xs text-gray-500">{{ ucfirst($order->delivery_method) }} • {{ strtoupper($order->payment_method) }}</div>
-                        </td>
-                        <td class="p-3.5">
-                            <ul class="space-y-1 text-xs">
-                                @foreach ($order->items as $item)
-                                    <li>
-                                        <strong>{{ $item->quantity }}x</strong> {{ $item->product->name ?? 'Produk' }}
-                                        @if ($item->variant)
-                                            <span class="text-gray-500">({{ $item->variant->name }})</span>
-                                        @endif
-                                    </li>
-                                @endforeach
-                            </ul>
-                        </td>
-                        <td class="p-3.5 font-bold text-green-700">
-                            Rp {{ number_format($order->total_amount, 0, ',', '.') }}
-                        </td>
-                        <td class="p-3.5">
-                            <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium
-                                {{ $order->payment_status === 'verified' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800' }}">
-                                {{ ucfirst($order->status) }} ({{ $order->payment_status }})
+    <div class="space-y-4">
+        @forelse ($orders as $order)
+            @php
+                $statusClass = match ($order->status) {
+                    'diproses' => 'bg-blue-100 text-blue-800',
+                    'selesai' => 'bg-green-100 text-green-800',
+                    'dibatalkan' => 'bg-red-100 text-red-700',
+                    default => 'bg-yellow-100 text-yellow-800',
+                };
+
+                $paymentClass = match ($order->payment_status) {
+                    'verified' => 'bg-green-100 text-green-800',
+                    'rejected' => 'bg-red-100 text-red-700',
+                    default => 'bg-amber-100 text-amber-800',
+                };
+
+                $paymentLabel = match ($order->payment_status) {
+                    'verified' => 'Terverifikasi',
+                    'rejected' => 'Ditolak',
+                    default => 'Menunggu Verifikasi',
+                };
+            @endphp
+
+            <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+                <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-gray-100">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-mono font-bold text-gray-900">{{ $order->order_number }}</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold {{ $statusClass }}">
+                                {{ ucfirst($order->status) }}
                             </span>
-                        </td>
-                        <td class="p-3.5">
-                            @if ($order->payment_status !== 'verified')
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold {{ $paymentClass }}">
+                                Pembayaran: {{ $paymentLabel }}
+                            </span>
+                        </div>
+                        <div class="text-xs text-gray-500 mt-1">
+                            {{ $order->created_at?->format('d M Y, H:i') }} WIB
+                            • Pelanggan: <strong class="text-gray-700">{{ $order->user->name ?? '-' }}</strong>
+                        </div>
+                    </div>
+
+                    <div class="text-left sm:text-right">
+                        <div class="text-xs text-gray-500">Total Pembayaran</div>
+                        <div class="text-lg font-extrabold text-green-700">
+                            Rp {{ number_format($order->total_amount, 0, ',', '.') }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="py-3">
+                    <div class="text-xs font-semibold text-gray-700 mb-2">Rincian Menu</div>
+                    <ul class="divide-y divide-gray-100 text-sm">
+                        @foreach ($order->items as $item)
+                            <li class="py-1.5 flex items-center justify-between gap-2">
+                                <div>
+                                    <span class="font-medium text-gray-900">{{ $item->product->name ?? 'Menu dihapus' }}</span>
+                                    @if ($item->variant)
+                                        <span class="text-xs text-gray-500">({{ $item->variant->name }})</span>
+                                    @endif
+                                    <div class="text-xs text-gray-500">
+                                        {{ $item->quantity }} × Rp {{ number_format($item->unit_price, 0, ',', '.') }}
+                                    </div>
+                                </div>
+                                <div class="font-semibold text-gray-800 whitespace-nowrap">
+                                    Rp {{ number_format($item->subtotal, 0, ',', '.') }}
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+
+                <div class="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-600">
+                    <div class="space-y-1">
+                        <div>
+                            Pengiriman: <strong class="text-gray-800">{{ ucfirst($order->delivery_method) }}</strong>
+                            • Metode Bayar: <strong class="text-gray-800">{{ strtoupper($order->payment_method) }}</strong>
+                        </div>
+                        @if ($order->notes)
+                            <div>Catatan: <span class="italic text-gray-800">{{ $order->notes }}</span></div>
+                        @endif
+                        @if ($order->verifier)
+                            <div>
+                                Diverifikasi oleh: <strong class="text-gray-800">{{ $order->verifier->name }}</strong>
+                                @if ($order->verified_at)
+                                    ({{ \Illuminate\Support\Carbon::parse($order->verified_at)->format('d M Y, H:i') }})
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+
+                    @if (auth()->user()->role === 'admin')
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if ($order->payment_status === 'pending' && $order->status === 'menunggu')
                                 <form action="{{ route('web.orders.verify', $order) }}" method="POST">
                                     @csrf
                                     @method('PATCH')
-                                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg">
-                                        Verifikasi & Proses
+                                    <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+                                        Verifikasi &amp; Proses
                                     </button>
                                 </form>
-                            @else
-                                <span class="text-xs text-gray-400">Terverifikasi</span>
                             @endif
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="6" class="p-6 text-center text-gray-500">Belum ada pesanan.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
+
+                            @if ($order->status === 'diproses')
+                                <form action="{{ route('web.orders.complete', $order) }}" method="POST">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" class="bg-green-700 hover:bg-green-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+                                        Tandai Selesai
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    @endif
+                </div>
+            </div>
+        @empty
+            <div class="bg-white rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-500">
+                @if ($tab === 'riwayat')
+                    Belum ada riwayat orderan yang selesai atau dibatalkan.
+                @elseif ($tab === 'aktif')
+                    Tidak ada pesanan yang sedang aktif saat ini.
+                @else
+                    Belum ada transaksi pesanan.
+                @endif
+
+                @if (auth()->user()->role === 'pelanggan')
+                    <div class="mt-3">
+                        <a href="{{ route('web.home') }}" class="inline-block bg-red-700 hover:bg-red-800 text-white text-xs font-semibold px-4 py-2 rounded-lg">
+                            Pesan Menu Sekarang
+                        </a>
+                    </div>
+                @endif
+            </div>
+        @endforelse
     </div>
 @endsection
