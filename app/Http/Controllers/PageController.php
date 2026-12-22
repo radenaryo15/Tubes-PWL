@@ -37,8 +37,16 @@ class PageController extends Controller
         return view('home', compact('categories', 'products'));
     }
 
-    public function dashboard(): View
+    public function dashboard(): View|RedirectResponse
     {
+        if (! Auth::check()) {
+            return redirect()->route('web.login')->with('error', 'Silakan login sebagai admin terlebih dahulu.');
+        }
+
+        if (Auth::user()->role !== 'admin') {
+            return redirect()->route('web.home')->with('error', 'Halaman Dashboard hanya dapat diakses oleh Admin.');
+        }
+        
         $totalProducts = Product::count();
         $totalOrders = Order::count();
         $pendingOrders = Order::where('payment_status', 'pending')->count();
@@ -73,15 +81,25 @@ class PageController extends Controller
 
     // ==================== PESANAN ====================
 
-        public function orders(Request $request): View|RedirectResponse
+            public function orders(Request $request): View|RedirectResponse
     {
         if (! Auth::check()) {
             return redirect()->route('web.login')->with('error', 'Silakan login terlebih dahulu untuk melihat pesanan dan riwayat orderan.');
         }
 
+        $search = trim((string) $request->query('search', ''));
+        $statusFilter = (string) $request->query('status', '');
+        if (! in_array($statusFilter, ['', 'menunggu', 'diproses', 'selesai', 'dibatalkan'], true)) {
+            $statusFilter = '';
+        }
+
         $tab = $request->query('tab', 'aktif');
         if (! in_array($tab, ['aktif', 'riwayat', 'semua'], true)) {
             $tab = 'aktif';
+        }
+
+        if ($statusFilter !== '') {
+            $tab = in_array($statusFilter, ['menunggu', 'diproses'], true) ? 'aktif' : 'riwayat';
         }
 
         $scopeQuery = Order::query();
@@ -97,110 +115,156 @@ class PageController extends Controller
             ->with(['user', 'verifier', 'items.product', 'items.variant'])
             ->latest();
 
-        if ($tab === 'aktif') {
+        if ($statusFilter !== '') {
+            $ordersQuery->where('status', $statusFilter);
+        } elseif ($tab === 'aktif') {
             $ordersQuery->whereIn('status', ['menunggu', 'diproses']);
         } elseif ($tab === 'riwayat') {
             $ordersQuery->whereIn('status', ['selesai', 'dibatalkan']);
         }
 
+        if ($search !== '') {
+            $ordersQuery->where(function ($q) use ($search) {
+                $q->where('order_number', 'like', "%{$search}%")
+                    ->orWhereHas('user', function ($uq) use ($search) {
+                        $uq->where('name', 'like', "%{$search}%");
+                    });
+            });
+        }
+
         $orders = $ordersQuery->get();
 
-        return view('orders', compact('orders', 'tab', 'aktifCount', 'riwayatCount', 'semuaCount'));
+        return view('orders', compact(
+            'orders',
+            'tab',
+            'search',
+            'statusFilter',
+            'aktifCount',
+            'riwayatCount',
+            'semuaCount'
+        ));
     }
 
-
-    public function storeOrder(Request $request): RedirectResponse
+        public function storeOrder(Request $request): RedirectResponse
     {
+        if (! Auth::check()) {
+            return redirect()->route('web.login')->with('error', 'Silakan login terlebih dahulu untuk membuat pesanan.');
+        }
+
         $validated = $request->validate([
             'product_id' => ['required', 'exists:products,id'],
             'product_variant_id' => ['nullable', 'exists:product_variants,id'],
             'quantity' => ['required', 'integer', 'min:1'],
-            'delivery_method' => ['required', 'string', 'max:50'],
-            'payment_method' => ['required', 'string', 'max:50'],
-            'notes' => ['nullable', 'string'],
+            'delivery_method' => ['required', 'in:pickup,delivery'],
+            'payment_method' => ['required', 'in:qris,transfer,cash'],
+            'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $user = Auth::user() ?? User::where('role', 'pelanggan')->first() ?? User::first();
+        $quantity = (int) $validated['quantity'];
 
-        if (! $user) {
-            return back()->with('error', 'Data user belum tersedia. Jalankan php artisan db:seed.');
-        }
+        $result = DB::transaction(function () use ($validated, $quantity) {
+            $product = Product::with('variants')->lockForUpdate()->findOrFail($validated['product_id']);
 
-        $product = Product::findOrFail($validated['product_id']);
-        $qty = (int) $validated['quantity'];
-
-        if ((int) $product->stock < $qty) {
-            return back()->with('error', "Stok {$product->name} tidak mencukupi (sisa {$product->stock}).");
-        }
-
-        $variant = null;
-        $additionalPrice = 0;
-
-        if (! empty($validated['product_variant_id'])) {
-            $variant = ProductVariant::where('id', $validated['product_variant_id'])
-                ->where('product_id', $product->id)
-                ->first();
-
-            if ($variant) {
-                if ((int) $variant->stock < $qty) {
-                    return back()->with('error', "Stok varian {$variant->name} tidak mencukupi (sisa {$variant->stock}).");
-                }
-                $additionalPrice = (int) $variant->additional_price;
+            if (! $product->is_active) {
+                return back()->with('error', "Menu {$product->name} sedang nonaktif dan tidak dapat dipesan.");
             }
-        }
 
-        DB::transaction(function () use ($user, $product, $variant, $qty, $additionalPrice, $validated) {
-            $unitPrice = (int) $product->price + $additionalPrice;
-            $subtotal = $unitPrice * $qty;
+            if ($product->stock <= 0) {
+                return back()->with('error', "Maaf, stok menu {$product->name} sedang habis.");
+            }
+
+            if ($product->stock < $quantity) {
+                return back()->with('error', "Stok {$product->name} tidak mencukupi (tersisa {$product->stock}).");
+            }
+
+            $variant = null;
+            if ($product->variants->count() > 0) {
+                if (empty($validated['product_variant_id'])) {
+                    return back()->with('error', "Silakan pilih varian yang tersedia untuk menu {$product->name}.");
+                }
+
+                $variant = ProductVariant::lockForUpdate()->find($validated['product_variant_id']);
+
+                if (! $variant || (int) $variant->product_id !== (int) $product->id) {
+                    return back()->with('error', 'Varian yang dipilih tidak sesuai dengan menu.');
+                }
+
+                if ($variant->stock <= 0) {
+                    return back()->with('error', "Maaf, varian {$variant->name} pada {$product->name} sedang habis.");
+                }
+
+                if ($variant->stock < $quantity) {
+                    return back()->with('error', "Stok varian {$variant->name} tidak mencukupi (tersisa {$variant->stock}).");
+                }
+            }
+
+            $unitPrice = (int) $product->price + ($variant ? (int) $variant->additional_price : 0);
+            $totalAmount = $unitPrice * $quantity;
             $orderNumber = 'ORD-' . now()->format('YmdHis') . '-' . random_int(100, 999);
 
             $order = Order::create([
                 'order_number' => $orderNumber,
-                'user_id' => $user->id,
+                'user_id' => Auth::id(),
+                'total_amount' => $totalAmount,
                 'delivery_method' => $validated['delivery_method'],
                 'payment_method' => $validated['payment_method'],
                 'payment_status' => 'pending',
-                'total_amount' => $subtotal,
                 'status' => 'menunggu',
                 'notes' => $validated['notes'] ?? null,
             ]);
 
-            OrderItem::create([
-                'order_id' => $order->id,
+            $order->items()->create([
                 'product_id' => $product->id,
                 'product_variant_id' => $variant?->id,
-                'quantity' => $qty,
+                'quantity' => $quantity,
                 'unit_price' => $unitPrice,
-                'subtotal' => $subtotal,
+                'subtotal' => $totalAmount,
             ]);
 
-            $product->decrement('stock', $qty);
+            $product->decrement('stock', $quantity);
             if ($variant) {
-                $variant->decrement('stock', $qty);
+                $variant->decrement('stock', $quantity);
             }
 
             StockLog::create([
                 'product_id' => $product->id,
                 'product_variant_id' => $variant?->id,
-                'user_id' => $user->id,
-                'quantity_change' => -$qty,
-                'reason' => "Pesanan {$orderNumber}",
+                'user_id' => Auth::id(),
+                'quantity_change' => -$quantity,
+                'reason' => "Pesanan {$order->order_number}",
             ]);
+
+            return $order;
         });
 
-        return redirect()->route('web.orders')->with('success', 'Pesanan berhasil dibuat! Stok produk dan riwayat stok otomatis terbarui.');
+        if ($result instanceof RedirectResponse) {
+            return $result;
+        }
+
+        return redirect()
+            ->route('web.orders', ['tab' => 'aktif'])
+            ->with('success', "Pesanan {$result->order_number} berhasil dibuat! Menunggu verifikasi admin.");
     }
+
 
     public function verifyOrder(Order $order): RedirectResponse
     {
-        $admin = Auth::user() && Auth::user()->role === 'admin'
-            ? Auth::user()
-            : User::where('role', 'admin')->first();
+        if (! Auth::check()) {
+            return redirect()->route('web.login')->with('error', 'Silakan login sebagai admin terlebih dahulu.');
+        }
+
+        if (Auth::user()->role !== 'admin') {
+            abort(403, 'Akses ditolak. Fitur ini khusus Admin.');
+        }
+
+        if ($order->status !== 'menunggu' || $order->payment_status !== 'pending') {
+            return back()->with('error', "Pesanan {$order->order_number} sudah tidak dalam status menunggu verifikasi.");
+        }
 
         $order->update([
             'payment_status' => 'verified',
             'status' => 'diproses',
-            'verified_by' => $admin?->id,
+            'verified_by' => Auth::id(),
             'verified_at' => now(),
         ]);
 
@@ -209,12 +273,71 @@ class PageController extends Controller
 
     public function completeOrder(Order $order): RedirectResponse
     {
+        if (! Auth::check()) {
+            return redirect()->route('web.login')->with('error', 'Silakan login sebagai admin terlebih dahulu.');
+        }
+
+        if (Auth::user()->role !== 'admin') {
+            abort(403, 'Akses ditolak. Fitur ini khusus Admin.');
+        }
+
+        if ($order->status !== 'diproses') {
+            return back()->with('error', 'Hanya pesanan berstatus diproses yang bisa ditandai selesai.');
+        }
+
         $order->update([
             'status' => 'selesai',
         ]);
 
         return back()->with('success', "Pesanan {$order->order_number} telah selesai.");
     }
+
+    public function cancelOrder(Order $order): RedirectResponse
+    {
+        if (! Auth::check()) {
+            return redirect()->route('web.login')->with('error', 'Silakan login sebagai admin terlebih dahulu.');
+        }
+
+        if (Auth::user()->role !== 'admin') {
+            abort(403, 'Akses ditolak. Fitur ini khusus Admin.');
+        }
+
+        if (! in_array($order->status, ['menunggu', 'diproses'], true)) {
+            return back()->with('error', "Pesanan {$order->order_number} tidak bisa dibatalkan karena sudah {$order->status}.");
+        }
+
+        DB::transaction(function () use ($order) {
+            $order->loadMissing(['items.product', 'items.variant']);
+
+            foreach ($order->items as $item) {
+                if ($item->product) {
+                    $item->product->increment('stock', (int) $item->quantity);
+
+                    if ($item->variant) {
+                        $item->variant->increment('stock', (int) $item->quantity);
+                    }
+
+                    StockLog::create([
+                        'product_id' => $item->product_id,
+                        'product_variant_id' => $item->product_variant_id,
+                        'user_id' => Auth::id(),
+                        'quantity_change' => (int) $item->quantity,
+                        'reason' => "Pesanan {$order->order_number} dibatalkan (stok kembali)",
+                    ]);
+                }
+            }
+
+            $order->update([
+                'status' => 'dibatalkan',
+                'payment_status' => $order->payment_status === 'pending' ? 'rejected' : $order->payment_status,
+                'verified_by' => $order->verified_by ?? Auth::id(),
+                'verified_at' => $order->verified_at ?? now(),
+            ]);
+        });
+
+        return back()->with('success', "Pesanan {$order->order_number} dibatalkan dan stok menu telah dikembalikan.");
+    }
+
 
     // ==================== KELOLA PRODUK (TAMPIL, TAMBAH, UPDATE, HAPUS) ====================
 
@@ -538,7 +661,11 @@ class PageController extends Controller
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
 
-            return redirect()->route('web.dashboard')->with('success', 'Selamat datang, ' . Auth::user()->name . '!');
+            $targetRoute = Auth::user()->role === 'admin' ? 'web.dashboard' : 'web.home';
+
+            return redirect()
+                ->route($targetRoute)
+                ->with('success', 'Selamat datang, ' . Auth::user()->name . '.');
         }
 
         return back()->with('error', 'Email atau password tidak sesuai.');
@@ -549,7 +676,11 @@ class PageController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('web.dashboard')->with('success', "Berhasil masuk sebagai {$user->name} ({$user->role}).");
+        $targetRoute = $user->role === 'admin' ? 'web.dashboard' : 'web.home';
+
+        return redirect()
+            ->route($targetRoute)
+            ->with('success', "Berhasil masuk sebagai {$user->name} ({$user->role}).");
     }
 
     public function logout(Request $request): RedirectResponse

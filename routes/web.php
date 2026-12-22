@@ -12,6 +12,11 @@ Route::get('/pesanan', [PageController::class, 'orders'])->name('web.orders');
 Route::post('/pesanan', [PageController::class, 'storeOrder'])->name('web.orders.store');
 Route::patch('/pesanan/{order}/verifikasi', [PageController::class, 'verifyOrder'])->name('web.orders.verify');
 Route::patch('/pesanan/{order}/selesai', [PageController::class, 'completeOrder'])->name('web.orders.complete');
+Route::get('/pesanan', [PageController::class, 'orders'])->name('web.orders');
+Route::post('/pesanan', [PageController::class, 'storeOrder'])->name('web.orders.store');
+Route::patch('/pesanan/{order}/verifikasi', [PageController::class, 'verifyOrder'])->name('web.orders.verify');
+Route::patch('/pesanan/{order}/selesai', [PageController::class, 'completeOrder'])->name('web.orders.complete');
+Route::patch('/pesanan/{order}/batal', [PageController::class, 'cancelOrder'])->name('web.orders.cancel');
 
 // Kelola Produk (Tampil, Tambah, Update, Hapus, Restock)
 Route::get('/admin/produk', [PageController::class, 'adminProducts'])->name('web.admin.products');

@@ -25,13 +25,33 @@
 
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         @forelse ($products as $product)
-            <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex flex-col justify-between">
+            @php
+                $hasVariants = $product->variants->count() > 0;
+                $firstAvailableVariantId = $product->variants->firstWhere('stock', '>', 0)?->id;
+                $allVariantsEmpty = $hasVariants && $firstAvailableVariantId === null;
+                $isOutOfStock = $product->stock <= 0 || $allVariantsEmpty;
+            @endphp
+
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex flex-col justify-between {{ $isOutOfStock ? 'opacity-75' : '' }}">
                 <div>
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700">
                             {{ $product->category->name ?? 'Menu' }}
                         </span>
-                        <span class="text-xs text-gray-500">Stok: <strong>{{ $product->stock }}</strong></span>
+
+                        @if ($isOutOfStock)
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700">
+                                {{ $allVariantsEmpty && $product->stock > 0 ? 'Varian Habis' : 'Habis' }}
+                            </span>
+                        @elseif ($product->stock <= 5)
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                                Menipis: {{ $product->stock }}
+                            </span>
+                        @else
+                            <span class="text-xs text-gray-500">
+                                Stok: <strong class="text-gray-800">{{ $product->stock }}</strong>
+                            </span>
+                        @endif
                     </div>
 
                     <h2 class="text-lg font-bold text-gray-900 mb-1">{{ $product->name }}</h2>
@@ -46,17 +66,21 @@
                     @csrf
                     <input type="hidden" name="product_id" value="{{ $product->id }}">
 
-                    @if ($product->variants->count() > 0)
+                    @if ($hasVariants)
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Pilih Level / Varian</label>
-                            <select name="product_variant_id" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+                            <select name="product_variant_id"
+                                    {{ $isOutOfStock ? 'disabled' : '' }}
+                                    class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm disabled:bg-gray-100 disabled:cursor-not-allowed">
                                 @foreach ($product->variants as $variant)
-                                    <option value="{{ $variant->id }}">
+                                    <option value="{{ $variant->id }}"
+                                            {{ $variant->stock <= 0 ? 'disabled' : '' }}
+                                            {{ $variant->id === $firstAvailableVariantId ? 'selected' : '' }}>
                                         {{ $variant->name }}
                                         @if ($variant->additional_price > 0)
                                             (+Rp {{ number_format($variant->additional_price, 0, ',', '.') }})
                                         @endif
-                                        - Stok: {{ $variant->stock }}
+                                        - {{ $variant->stock <= 0 ? 'Habis' : 'Stok: ' . $variant->stock }}
                                     </option>
                                 @endforeach
                             </select>
@@ -66,12 +90,15 @@
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Jumlah</label>
-                            <input type="number" name="quantity" value="1" min="1" max="{{ $product->stock }}"
-                                   class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm" required>
+                            <input type="number" name="quantity" value="1" min="1" max="{{ max(1, $product->stock) }}"
+                                   {{ $isOutOfStock ? 'disabled' : '' }}
+                                   class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm disabled:bg-gray-100 disabled:cursor-not-allowed" required>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Pengambilan</label>
-                            <select name="delivery_method" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+                            <select name="delivery_method"
+                                    {{ $isOutOfStock ? 'disabled' : '' }}
+                                    class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm disabled:bg-gray-100 disabled:cursor-not-allowed">
                                 <option value="pickup">Ambil Sendiri</option>
                                 <option value="delivery">Delivery</option>
                             </select>
@@ -81,7 +108,9 @@
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Pembayaran</label>
-                            <select name="payment_method" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+                            <select name="payment_method"
+                                    {{ $isOutOfStock ? 'disabled' : '' }}
+                                    class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm disabled:bg-gray-100 disabled:cursor-not-allowed">
                                 <option value="qris">QRIS</option>
                                 <option value="transfer">Transfer</option>
                                 <option value="cash">Tunai</option>
@@ -90,18 +119,28 @@
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Catatan</label>
                             <input type="text" name="notes" placeholder="Opsional..."
-                                   class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+                                   {{ $isOutOfStock ? 'disabled' : '' }}
+                                   class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm disabled:bg-gray-100 disabled:cursor-not-allowed">
                         </div>
                     </div>
 
-                    <button type="submit"
-                            class="w-full bg-red-700 hover:bg-red-800 text-white font-semibold py-2 rounded-lg text-sm transition">
-                        Pesan Sekarang
-                    </button>
+                    @if ($isOutOfStock)
+                        <button type="button" disabled
+                                class="w-full bg-gray-300 text-gray-600 font-semibold py-2 rounded-lg text-sm cursor-not-allowed">
+                            Stok Habis
+                        </button>
+                    @else
+                        <button type="submit"
+                                class="w-full bg-red-700 hover:bg-red-800 text-white font-semibold py-2 rounded-lg text-sm transition">
+                            Pesan Sekarang
+                        </button>
+                    @endif
                 </form>
             </div>
         @empty
-            <p class="text-gray-500 col-span-3">Belum ada produk aktif di database.</p>
+            <div class="col-span-full bg-white rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-500">
+                Belum ada menu tersedia pada kategori ini.
+            </div>
         @endforelse
     </div>
 @endsection

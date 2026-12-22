@@ -3,14 +3,14 @@
 @section('title', 'Pesanan & Riwayat Orderan - PesanKu')
 
 @section('content')
-    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">
                 {{ $tab === 'riwayat' ? 'Riwayat Orderan' : ($tab === 'aktif' ? 'Pesanan Aktif' : 'Semua Pesanan') }}
             </h1>
             <p class="text-sm text-gray-600">
                 @if (auth()->user()->role === 'admin')
-                    Pantau pesanan yang sedang berjalan dan riwayat transaksi pelanggan.
+                    Kelola verifikasi, proses, pembatalan, dan riwayat transaksi pelanggan.
                 @else
                     Pantau status pesanan aktif dan lihat riwayat transaksi kamu.
                 @endif
@@ -32,6 +32,35 @@
             </a>
         </div>
     </div>
+
+    {{-- Bar pencarian & filter status --}}
+    <form action="{{ route('web.orders') }}" method="GET"
+          class="bg-white rounded-xl border border-gray-200 p-4 mb-5 shadow-sm flex flex-wrap items-center gap-3 text-xs">
+        <input type="hidden" name="tab" value="{{ $tab }}">
+
+        <input type="text" name="search" value="{{ $search }}"
+               placeholder="{{ auth()->user()->role === 'admin' ? 'Cari no. order atau nama pelanggan...' : 'Cari no. order...' }}"
+               class="flex-1 min-w-[200px] border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-red-200">
+
+        <select name="status" class="border border-gray-300 rounded-lg px-3 py-2 bg-white">
+            <option value="" {{ $statusFilter === '' ? 'selected' : '' }}>Semua status (sesuai tab)</option>
+            <option value="menunggu" {{ $statusFilter === 'menunggu' ? 'selected' : '' }}>Menunggu</option>
+            <option value="diproses" {{ $statusFilter === 'diproses' ? 'selected' : '' }}>Diproses</option>
+            <option value="selesai" {{ $statusFilter === 'selesai' ? 'selected' : '' }}>Selesai</option>
+            <option value="dibatalkan" {{ $statusFilter === 'dibatalkan' ? 'selected' : '' }}>Dibatalkan</option>
+        </select>
+
+        <button type="submit" class="bg-red-700 hover:bg-red-800 text-white font-semibold px-4 py-2 rounded-lg">
+            Filter
+        </button>
+
+        @if ($search !== '' || $statusFilter !== '')
+            <a href="{{ route('web.orders', ['tab' => $tab]) }}"
+               class="text-gray-600 hover:text-gray-900 font-semibold px-2 py-2 hover:underline">
+                Reset
+            </a>
+        @endif
+    </form>
 
     <div class="space-y-4">
         @forelse ($orders as $order)
@@ -115,7 +144,8 @@
                         @endif
                         @if ($order->verifier)
                             <div>
-                                Diverifikasi oleh: <strong class="text-gray-800">{{ $order->verifier->name }}</strong>
+                                {{ $order->status === 'dibatalkan' ? 'Dibatalkan/ditangani oleh' : 'Diverifikasi oleh' }}:
+                                <strong class="text-gray-800">{{ $order->verifier->name }}</strong>
                                 @if ($order->verified_at)
                                     ({{ \Illuminate\Support\Carbon::parse($order->verified_at)->format('d M Y, H:i') }})
                                 @endif
@@ -144,13 +174,26 @@
                                     </button>
                                 </form>
                             @endif
+
+                            @if (in_array($order->status, ['menunggu', 'diproses'], true))
+                                <form action="{{ route('web.orders.cancel', $order) }}" method="POST"
+                                      onsubmit="return confirm('Batalkan pesanan {{ $order->order_number }}? Stok menu akan otomatis dikembalikan.')">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+                                        {{ $order->status === 'menunggu' ? 'Tolak / Batal' : 'Batalkan' }}
+                                    </button>
+                                </form>
+                            @endif
                         </div>
                     @endif
                 </div>
             </div>
         @empty
             <div class="bg-white rounded-xl border border-gray-200 p-8 text-center text-sm text-gray-500">
-                @if ($tab === 'riwayat')
+                @if ($search !== '' || $statusFilter !== '')
+                    Tidak ada pesanan yang cocok dengan pencarian atau filter yang dipilih.
+                @elseif ($tab === 'riwayat')
                     Belum ada riwayat orderan yang selesai atau dibatalkan.
                 @elseif ($tab === 'aktif')
                     Tidak ada pesanan yang sedang aktif saat ini.

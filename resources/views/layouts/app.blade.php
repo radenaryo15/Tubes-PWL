@@ -15,8 +15,13 @@
 
             <div class="flex flex-wrap items-center gap-4 text-sm font-medium">
                 <a href="{{ route('web.home') }}" class="hover:text-amber-200 transition">Katalog Menu</a>
-                <a href="{{ route('web.dashboard') }}" class="hover:text-amber-200 transition">Dashboard</a>
+
+                @if (auth()->check() && auth()->user()->role === 'admin')
+                    <a href="{{ route('web.dashboard') }}" class="hover:text-amber-200 transition">Dashboard</a>
+                @endif
+
                 <a href="{{ route('web.orders') }}" class="hover:text-amber-200 transition">Pesanan</a>
+
                 @if (auth()->check() && auth()->user()->role === 'admin')
                     <a href="{{ route('web.admin.products') }}" class="hover:text-amber-200 transition text-amber-200 font-semibold">
                         Kelola Produk
@@ -25,6 +30,7 @@
                         Kelola User
                     </a>
                 @endif
+
                 <a href="{{ route('web.about') }}" class="hover:text-amber-200 transition">About Us</a>
 
                 @auth
