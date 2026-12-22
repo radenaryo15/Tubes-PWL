@@ -21,7 +21,7 @@
             @csrf
             <div>
                 <label class="block text-xs font-medium text-gray-700 mb-1">Nama Lengkap</label>
-                <input type="text" name="name" value="{{ old('name') }}" placeholder="Contoh: Muhammad Yasar" class="w-full border border-gray-300 rounded-lg px-3 py-2" required>
+                <input type="text" name="name" value="{{ old('name') }}" placeholder="Contoh: Nama Pribadi" class="w-full border border-gray-300 rounded-lg px-3 py-2" required>
             </div>
             <div>
                 <label class="block text-xs font-medium text-gray-700 mb-1">Email</label>
