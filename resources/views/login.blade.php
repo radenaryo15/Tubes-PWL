@@ -4,7 +4,7 @@
 
 @section('content')
     <div class="max-w-md mx-auto bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-        <h1 class="text-xl font-bold text-gray-900 mb-1">Masuk ke PesanKu</h1>
+        <h1 class="text-xl font-bold text-gray-900 mb-1">Masuk ke Geprekku</h1>
         <p class="text-xs text-gray-500 mb-5">Masuk menggunakan email dan password akun yang terdaftar.</p>
 
         <form action="{{ route('web.login.post') }}" method="POST" class="space-y-4 text-sm mb-4">

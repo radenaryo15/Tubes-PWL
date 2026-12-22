@@ -3,15 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'PesanKu - UMKM Ayam Geprek')</title>
+    <title>@yield('title', 'Geprekku - UMKM Ayam Geprek')</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-amber-50/40 text-gray-800 min-h-screen flex flex-col">
     <nav class="bg-red-700 text-white shadow-md">
         <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
-            <a href="{{ route('web.home') }}" class="text-xl font-bold tracking-wide">
-                PesanKu <span class="text-amber-300 font-normal text-sm">| Ayam Geprek UMKM</span>
-            </a>
+            <a href="{{ route('web.home') }}" class="flex items-center gap-3 text-xl font-bold tracking-wide">
+    <img src="{{ asset('images/logo-geprekku.jpg') }}"
+         alt="Logo Geprekku"
+         class="h-10 w-10 rounded-full object-cover ring-2 ring-amber-300">
+    <span>Geprekku <span class="text-amber-300 font-normal text-sm">| Ayam Geprek UMKM</span></span>
+    </a>
 
             <div class="flex flex-wrap items-center gap-4 text-sm font-medium">
                 <a href="{{ route('web.home') }}" class="hover:text-amber-200 transition">Katalog Menu</a>
@@ -71,7 +74,7 @@
     </main>
 
     <footer class="bg-white border-t border-gray-200 py-4 text-center text-xs text-gray-500">
-        &copy; {{ date('Y') }} PesanKu — Sistem Pemesanan Online UMKM Ayam Geprek
+        &copy; {{ date('Y') }} Geprekku — Sistem Pemesanan Online UMKM Ayam Geprek
     </footer>
 </body>
 </html>

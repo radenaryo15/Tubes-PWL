@@ -1,6 +1,16 @@
 @extends('layouts.app')
 
-@section('title', 'Katalog Menu - PesanKu')
+@section('title', 'Katalog Menu - Geprekku')
+
+@php
+    $menuImages = [
+        'paket ayam geprek sambal korek' => 'images/menu/ayam-geprek-ori.jpg',
+        'paket ayam geprek keju lumer' => 'images/menu/ayam-geprek-keju.jpg',
+        'ayam geprek ala carte' => 'images/menu/ayam-geprek-alacarte.jpg',
+        'tahu & tempe geprek' => 'images/menu/tahu-tempe.jpg',
+        'es teh manis jumbo' => 'images/menu/esteh-jumbo.jpg',
+    ];
+@endphp
 
 @section('content')
     <div class="bg-gradient-to-r from-red-700 to-orange-600 rounded-2xl p-6 md:p-8 text-white mb-8 shadow">
@@ -30,6 +40,9 @@
                 $firstAvailableVariantId = $product->variants->firstWhere('stock', '>', 0)?->id;
                 $allVariantsEmpty = $hasVariants && $firstAvailableVariantId === null;
                 $isOutOfStock = $product->stock <= 0 || $allVariantsEmpty;
+
+                $productKey = strtolower(trim($product->name ?? ''));
+                $imgPath = $menuImages[$productKey] ?? (!empty($product->image) ? $product->image : null);
             @endphp
 
             <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex flex-col justify-between {{ $isOutOfStock ? 'opacity-75' : '' }}">
@@ -57,12 +70,24 @@
                     <h2 class="text-lg font-bold text-gray-900 mb-1">{{ $product->name }}</h2>
                     <p class="text-sm text-gray-600 mb-3">{{ $product->description }}</p>
 
-                    <div class="text-xl font-extrabold text-green-700 mb-4">
+                    <div class="text-xl font-extrabold text-green-700 mb-3">
                         Rp {{ number_format($product->price, 0, ',', '.') }}
+                    </div>
+
+                    <div class="h-36 w-full overflow-hidden rounded-xl bg-amber-100">
+                        @if ($imgPath)
+                            <img src="{{ asset($imgPath) }}"
+                                 alt="{{ $product->name }}"
+                                 onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');"
+                                 class="h-full w-full object-cover">
+                        @endif
+                        <div class="{{ $imgPath ? 'hidden' : 'flex' }} h-full w-full items-center justify-center text-xs text-amber-800">
+                            Foto belum tersedia
+                        </div>
                     </div>
                 </div>
 
-                <form action="{{ route('web.orders.store') }}" method="POST" class="border-t border-gray-100 pt-4 space-y-3">
+                <form action="{{ route('web.orders.store') }}" method="POST" class="border-t border-gray-100 pt-4 mt-4 space-y-3">
                     @csrf
                     <input type="hidden" name="product_id" value="{{ $product->id }}">
 
