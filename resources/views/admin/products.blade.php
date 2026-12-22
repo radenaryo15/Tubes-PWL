@@ -3,7 +3,7 @@
 @section('title', 'Kelola Produk & Stok - Admin PesanKu')
 
 @section('content')
-    <h1 class="text-2xl font-bold text-gray-900 mb-6">Kelola Menu & Inventaris Stok (CRUD)</h1>
+    <h1 class="text-2xl font-bold text-gray-900 mb-6">Kelola Menu & Inventaris Stok</h1>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
@@ -61,7 +61,7 @@
                         <th class="p-3">Harga</th>
                         <th class="p-3">Stok</th>
                         <th class="p-3">Restock</th>
-                        <th class="p-3">Aksi CRUD</th>
+                        <th class="p-3">Pengelolaan</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
@@ -113,10 +113,8 @@
         </div>
     </div>
 
-    
     {{-- === log mutasi stok terbaru === --}}
-
-        <div id="log-mutasi" class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm overflow-x-auto">
+    <div id="log-mutasi" class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm overflow-x-auto">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
                 <h2 class="text-lg font-bold text-gray-900">Log Mutasi Stok (<code>stock_logs</code>)</h2>
@@ -148,6 +146,7 @@
                     <th class="p-3">Perubahan</th>
                     <th class="p-3">Keterangan</th>
                     <th class="p-3">Oleh</th>
+                    <th class="p-3 text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
@@ -179,10 +178,21 @@
                         </td>
                         <td class="p-3">{{ $log->reason }}</td>
                         <td class="p-3">{{ $log->user->name ?? 'Sistem' }}</td>
+                        <td class="p-3 text-right whitespace-nowrap">
+                            <form action="{{ route('web.admin.stock-logs.destroy', $log) }}" method="POST" class="inline"
+                                  onsubmit="return confirm('Hapus permanen log mutasi stok ini?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit"
+                                        class="text-xs font-semibold text-red-700 border border-red-300 bg-white hover:bg-red-600 hover:text-white px-2.5 py-1 rounded-lg transition">
+                                    Hapus
+                                </button>
+                            </form>
+                        </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="p-4 text-center text-gray-500">
+                        <td colspan="7" class="p-4 text-center text-gray-500">
                             Belum ada log untuk filter ini.
                         </td>
                     </tr>
@@ -190,5 +200,4 @@
             </tbody>
         </table>
     </div>
-
 @endsection

@@ -338,6 +338,35 @@ class PageController extends Controller
         return back()->with('success', "Pesanan {$order->order_number} dibatalkan dan stok menu telah dikembalikan.");
     }
 
+    public function destroyOrder(Order $order): RedirectResponse
+    {
+        if (! Auth::check()) {
+            return redirect()->route('web.login')->with('error', 'Silakan login sebagai admin terlebih dahulu.');
+        }
+
+        if (Auth::user()->role !== 'admin') {
+            abort(403, 'Akses ditolak. Fitur ini khusus Admin.');
+        }
+
+        if (! in_array($order->status, ['selesai', 'dibatalkan'], true)) {
+            return back()->with('error', "Pesanan {$order->order_number} masih aktif ({$order->status}). Selesaikan atau batalkan terlebih dahulu sebelum menghapus riwayat.");
+        }
+
+        try {
+            $orderNumber = $order->order_number;
+
+            DB::transaction(function () use ($order) {
+                $order->items()->delete();
+                $order->delete();
+            });
+
+            return back()->with('success', "Riwayat pesanan {$orderNumber} berhasil dihapus permanen.");
+        } catch (\Throwable $e) {
+            return back()->with('error', "Gagal menghapus riwayat pesanan {$order->order_number}.");
+        }
+    }
+
+
 
     // ==================== KELOLA PRODUK (TAMPIL, TAMBAH, UPDATE, HAPUS) ====================
 
@@ -436,6 +465,23 @@ class PageController extends Controller
 
         return back()->with('success', 'Menu baru berhasil ditambahkan!');
     }
+
+    public function destroyStockLog(StockLog $stockLog): RedirectResponse
+    {
+        if (! Auth::check()) {
+            return redirect()->route('web.login')->with('error', 'Silakan login sebagai admin terlebih dahulu.');
+        }
+
+        if (Auth::user()->role !== 'admin') {
+            abort(403, 'Akses ditolak. Fitur ini khusus Admin.');
+        }
+
+        $productName = $stockLog->product?->name ?? 'produk';
+        $stockLog->delete();
+
+        return back()->with('success', "Log mutasi stok ({$productName}) berhasil dihapus permanen.");
+    }
+
 
     public function editProduct(Product $product): View
     {
@@ -644,11 +690,9 @@ class PageController extends Controller
     }
 
 
-    public function loginForm(): View
+        public function loginForm(): View
     {
-        $demoUsers = User::orderBy('id')->get();
-
-        return view('login', compact('demoUsers'));
+        return view('login');
     }
 
     public function login(Request $request): RedirectResponse
@@ -668,19 +712,9 @@ class PageController extends Controller
                 ->with('success', 'Selamat datang, ' . Auth::user()->name . '.');
         }
 
-        return back()->with('error', 'Email atau password tidak sesuai.');
-    }
-
-    public function quickLogin(Request $request, User $user): RedirectResponse
-    {
-        Auth::login($user);
-        $request->session()->regenerate();
-
-        $targetRoute = $user->role === 'admin' ? 'web.dashboard' : 'web.home';
-
-        return redirect()
-            ->route($targetRoute)
-            ->with('success', "Berhasil masuk sebagai {$user->name} ({$user->role}).");
+        return back()
+            ->with('error', 'Email atau password tidak sesuai.')
+            ->withInput($request->only('email'));
     }
 
     public function logout(Request $request): RedirectResponse

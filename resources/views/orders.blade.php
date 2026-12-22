@@ -185,6 +185,18 @@
                                     </button>
                                 </form>
                             @endif
+
+                            @if (in_array($order->status, ['selesai', 'dibatalkan'], true))
+                                <form action="{{ route('web.orders.destroy', $order) }}" method="POST"
+                                      onsubmit="return confirm('Hapus permanen riwayat pesanan {{ $order->order_number }}? Data tidak bisa dikembalikan.')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            class="border border-red-300 bg-white hover:bg-red-600 hover:text-white text-red-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+                                        Hapus Riwayat
+                                    </button>
+                                </form>
+                            @endif
                         </div>
                     @endif
                 </div>

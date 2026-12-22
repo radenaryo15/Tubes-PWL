@@ -12,19 +12,17 @@ Route::get('/pesanan', [PageController::class, 'orders'])->name('web.orders');
 Route::post('/pesanan', [PageController::class, 'storeOrder'])->name('web.orders.store');
 Route::patch('/pesanan/{order}/verifikasi', [PageController::class, 'verifyOrder'])->name('web.orders.verify');
 Route::patch('/pesanan/{order}/selesai', [PageController::class, 'completeOrder'])->name('web.orders.complete');
-Route::get('/pesanan', [PageController::class, 'orders'])->name('web.orders');
-Route::post('/pesanan', [PageController::class, 'storeOrder'])->name('web.orders.store');
-Route::patch('/pesanan/{order}/verifikasi', [PageController::class, 'verifyOrder'])->name('web.orders.verify');
-Route::patch('/pesanan/{order}/selesai', [PageController::class, 'completeOrder'])->name('web.orders.complete');
 Route::patch('/pesanan/{order}/batal', [PageController::class, 'cancelOrder'])->name('web.orders.cancel');
+Route::delete('/pesanan/{order}', [PageController::class, 'destroyOrder'])->name('web.orders.destroy');
 
-// Kelola Produk (Tampil, Tambah, Update, Hapus, Restock)
+// Kelola Produk (Tampil, Tambah, Update, Hapus, Restock, Hapus Log Stok)
 Route::get('/admin/produk', [PageController::class, 'adminProducts'])->name('web.admin.products');
 Route::post('/admin/produk', [PageController::class, 'storeProduct'])->name('web.admin.products.store');
 Route::get('/admin/produk/{product}/edit', [PageController::class, 'editProduct'])->name('web.admin.products.edit');
 Route::put('/admin/produk/{product}', [PageController::class, 'updateProduct'])->name('web.admin.products.update');
 Route::delete('/admin/produk/{product}', [PageController::class, 'destroyProduct'])->name('web.admin.products.destroy');
 Route::patch('/admin/produk/{product}/restock', [PageController::class, 'restockProduct'])->name('web.admin.products.restock');
+Route::delete('/admin/log-stok/{stockLog}', [PageController::class, 'destroyStockLog'])->name('web.admin.stock-logs.destroy');
 
 // Kelola Data User (Tampil, Tambah, Update, Hapus)
 Route::get('/admin/users', [PageController::class, 'adminUsers'])->name('web.admin.users');
@@ -36,7 +34,6 @@ Route::delete('/admin/users/{user}', [PageController::class, 'destroyUser'])->na
 // Autentikasi
 Route::get('/login', [PageController::class, 'loginForm'])->name('web.login');
 Route::post('/login', [PageController::class, 'login'])->name('web.login.post');
-Route::post('/quick-login/{user}', [PageController::class, 'quickLogin'])->name('web.quick-login');
 Route::post('/logout', [PageController::class, 'logout'])->name('web.logout');
 
 Route::get('/register', [PageController::class, 'registerForm'])->name('web.register');
